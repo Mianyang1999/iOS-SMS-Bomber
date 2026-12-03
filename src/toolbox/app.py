@@ -258,17 +258,17 @@ def worker(phone, rounds, interval):
 
 class ToolboxApp(toga.App):
     def startup(self):
-        box = toga.Box(style=Pack(direction=COLUMN, margin_top=12, margin_bottom=12, margin_left=12, margin_right=12))
+        box = toga.Box(style=Pack(direction=COLUMN, padding_top=12, padding_bottom=12, padding_left=12, padding_right=12))
 
-        self.phone = toga.TextInput(placeholder="目标手机号", style=Pack(margin_bottom=8))
-        row = toga.Box(style=Pack(direction=ROW, margin_bottom=8))
-        self.rounds = toga.TextInput(value="999", placeholder="轮数", style=Pack(flex=1, margin_right=8))
+        self.phone = toga.TextInput(placeholder="目标手机号", style=Pack(padding_bottom=8))
+        row = toga.Box(style=Pack(direction=ROW, padding_bottom=8))
+        self.rounds = toga.TextInput(value="999", placeholder="轮数", style=Pack(flex=1, padding_right=8))
         self.interval = toga.TextInput(value="60", placeholder="间隔秒", style=Pack(flex=1))
         row.add(self.rounds)
         row.add(self.interval)
 
-        btns = toga.Box(style=Pack(direction=ROW, margin_bottom=8))
-        self.start_btn = toga.Button("▶ 开始", on_press=self.on_start, style=Pack(flex=1, margin_right=8))
+        btns = toga.Box(style=Pack(direction=ROW, padding_bottom=8))
+        self.start_btn = toga.Button("▶ 开始", on_press=self.on_start, style=Pack(flex=1, padding_right=8))
         stop_btn = toga.Button("⏹ 停止", on_press=self.on_stop, style=Pack(flex=1))
         btns.add(self.start_btn)
         btns.add(stop_btn)
