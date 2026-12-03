@@ -1,0 +1,43 @@
+name: Build IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: 安装 briefcase
+        run: python -m pip install "briefcase==0.3.19"
+
+      - name: 生成 iOS 工程
+        run: briefcase create iOS
+
+      - name: 编译真机版（未签名）
+        run: |
+          PROJ=$(find build -name "*.xcodeproj" | head -1)
+          echo "xcodeproj: $PROJ"
+          SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | sed -n '/Targets:/,/Build Configurations:/p' | grep -v "Targets:\|Build Configurations:\|^$\|----" | head -1 | awk '{print $1}')
+          echo "scheme: $SCHEME"
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build
+
+      - name: 打包成 ipa
+        run: |
+          APP=$(find derived/Build/Products -maxdepth 3 -name "*.app" | head -1)
+          echo "app: $APP"
+          rm -rf Payload && mkdir Payload
+          cp -R "$APP" Payload/
+          zip -qry Toolbox-unsigned.ipa Payload
+
+      - name: 上传 ipa
+        uses: actions/upload-artifact@v4
+        with:
+          name: Toolbox-ipa
+          path: Toolbox-unsigned.ipa
