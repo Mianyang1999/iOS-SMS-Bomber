@@ -171,6 +171,7 @@ def _install_fallbacks():
                 pass
 
         _Mini.exceptions = _exc
+        _Mini.packages = _Mini  # 兼容老写法 requests.packages.urllib3
         return _Mini
 
     def make_colorama():
