@@ -14,10 +14,12 @@ from toga.style.pack import COLUMN, ROW
 os.environ.setdefault("TOGA_BACKEND", "toga_iOS")
 
 # ============ 固定配置（要改就改这里） ============
-# 短信测压启动时要依次回答的内容；{phone} 会被替换成输入框里的手机号
-SMS_ANSWERS = ["{phone}"]
-# 滴滴电话启动时要依次回答的内容（第 1 项是广告菜单的选择数字）
-DD_ANSWERS = ["1", "{phone}"]
+# 依据脚本明文证据（2026-12-03 解包核对）：
+#   短信测压 input 顺序 = [请输入跳转选择, 请输入手机号]，跳转选择输非法值会
+#   fallthrough 继续问手机号 → 第 1 个 {phone} 喂跳转、第 2 个喂手机号
+SMS_ANSWERS = ["{phone}", "{phone}"]
+#   滴滴电话 input 顺序 = [请输入手机号]（仅 1 个 input，无菜单）
+DD_ANSWERS = ["{phone}"]
 # ================================================
 
 RES = os.path.dirname(os.path.abspath(__file__))
@@ -55,9 +57,14 @@ class _Tee:
 
     def write(self, s):
         if s and s.strip():
-            for ln in str(s).rstrip("\n").split("\n"):
-                if ln.strip():
-                    log(ln)
+            import re as _re
+            s = _re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", str(s))  # 剥 ANSI 颜色码
+            for ln in s.rstrip("\n").split("\n"):
+                if not ln.strip():
+                    continue
+                if "taxd520" in ln or "TG官方频道" in ln:  # 过滤 TG 频道广告
+                    continue
+                log(ln)
         return len(s)
 
     def flush(self):
