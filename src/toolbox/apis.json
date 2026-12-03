@@ -564,68 +564,6 @@
   "src": "charon"
  },
  {
-  "name": "career360",
-  "method": "POST",
-  "url": "https://www.careers360.com/ajax/no-cache/user/otp-send",
-  "headers": {
-   "X-CSRFToken": "9tKY96jb358WKiZBMwhz2EcranwljWDbxdqrQCnvqQWXNGbIvtfEQQLCbrzA8ssj",
-   "X-Requested-With": "XMLHttpRequest",
-   "User-Agent": "Mozilla/5.0 (Linux; Android 10; ) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/85.0.4183.101 Mobile Safari/537.36",
-   "Content-Type": "application/x-www-form-urlencoded; charset=UTF-8",
-   "Origin": "https://www.careers360.com",
-   "Sec-Fetch-Site": "same-origin",
-   "Sec-Fetch-Mode": "cors",
-   "Sec-Fetch-Dest": "empty",
-   "Referer": "https://www.careers360.com/user/otp-verify/101e8d6e591af6688f640eee08f5a5f8?destination=&click_location=header&google_success=header"
-  },
-  "body": {
-   "mobile_number": "{target}",
-   "method": "call",
-   "uid": "12692588"
-  },
-  "identifier": "success",
-  "src": "tbomb:call/91"
- },
- {
-  "name": "magicbricks",
-  "method": "GET",
-  "url": "https://api.magicbricks.com/bricks/verifyOnCall.html",
-  "params": {
-   "mobile": "{target}"
-  },
-  "identifier": "callmade",
-  "src": "tbomb:call/91"
- },
- {
-  "name": "makaan",
-  "method": "GET",
-  "url": "https://www.makaan.com/apis/nc/sendOtpOnCall/16257065/{phone}",
-  "params": {
-   "callType": "otpOnCall"
-  },
-  "identifier": "2XX",
-  "src": "tbomb:call/91"
- },
- {
-  "name": "realestate",
-  "method": "POST",
-  "url": "https://www.realestateindia.com/mobile-script/indian_mobile_verification_form.php",
-  "headers": {
-   "x-requested-with": "XMLHttpRequest",
-   "referer": "https://www.realestateindia.com/thanks.php?newreg"
-  },
-  "params": {
-   "sid": "0.5983221395805354"
-  },
-  "body": {
-   "action_id": "call_to_otp",
-   "mob_num": "{target}",
-   "member_id": "1547045"
-  },
-  "identifier": "Y",
-  "src": "tbomb:call/91"
- },
- {
   "name": "credible_init",
   "method": "POST",
   "url": "https://mycredible.info:443/mycredible/signup",
@@ -1056,5 +994,17 @@
   },
   "identifier": "1",
   "src": "th3:sms/91"
+ },
+ {
+  "name": "Testin众测-语音(低置信度)",
+  "method": "POST",
+  "url": "https://www.ztestin.com/users/send/vercode",
+  "headers": {
+   "Content-Type": "application/x-www-form-urlencoded",
+   "User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X) AppleWebKit/605.1.15"
+  },
+  "body": "phone={phone}&type=register&voice=1",
+  "note": "低置信度：接口在线、接受中国号格式，但受 IP/号码频控（实测返回 超过0次）",
+  "src": "smsboom:voice"
  }
 ]
