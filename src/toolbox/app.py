@@ -481,13 +481,32 @@ class BridgeHandler(NSObject):
             text = str(msg.body)
         except Exception:
             return
+        if text == "poll":
+            # 主线程：把 Python 端积压的 JS 逐条执行（日志/进度注入）
+            try:
+                pending = self.interface._pending_js
+                lock = self.interface._pending_lock
+                drained = []
+                with lock:
+                    drained = pending[:]
+                    pending.clear()
+                ev = self.interface._impl_eval
+                for js in drained:
+                    try:
+                        ev(js)
+                    except Exception as e:
+                        crash_write("poll inject 失败: %s / %s" % (js[:80], e))
+            except Exception as e:
+                crash_write("poll 处理失败: %s" % e)
+            return
         if text.startswith("start:") and RUNNING["v"]:
             return
         if text.startswith("start:"):
             phone = text[6:].strip()
             RUNNING.update(v=True, stop=False)
             ui = self.interface._impl_inject
-            ui("window.appendNativeResult('已启动：站点30接口 + 本地短信/电话并行', true, null)")
+            ui("window.appendNativeResult('已启动', true, null)")
+            ui("window.appendNativeResult('目标号码', true, '" + phone + "')")
             threading.Thread(target=sse_track, args=(phone, ui, ui), daemon=True).start()
             threading.Thread(target=local_track, args=(phone, ui), daemon=True).start()
             threading.Thread(target=apis_track, args=(phone, ui), daemon=True).start()
@@ -518,13 +537,27 @@ class ToolboxApp(toga.App):
         self.main_window.content = self.webview
         self.main_window.show()
 
+        # Python→JS 的注入走 PENDING 队列：evaluate_js 必须主线程调
+        # （WKWebView 限制），后台线程直调会被静默丢弃。页面每 400ms 发
+        # poll 消息，BridgeHandler 在主线程收到后把队列里的 JS 逐条执行。
+        PENDING_JS = []
+        PENDING_LOCK = threading.Lock()
+
         def inject(js):
+            with PENDING_LOCK:
+                PENDING_JS.append(js)
+
+        self._impl_inject = inject
+        self._pending_js = PENDING_JS
+        self._pending_lock = PENDING_LOCK
+
+        def eval_main(js):
             try:
                 self.webview.evaluate_js(js)
             except Exception as e:
-                crash_write("inject 失败: %s / %s" % (js[:80], e))
+                crash_write("eval_main 失败: %s / %s" % (js[:80], e))
 
-        self._impl_inject = inject
+        self._impl_eval = eval_main
 
         # 原生脚本消息桥（toga 0.4.8 WebView 无 on_message，直接挂 WKWebView）
         try:
