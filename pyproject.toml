@@ -9,7 +9,7 @@ formal_name = "Toolbox"
 app_name = "toolbox"
 description = "一键工具箱"
 sources = ["src/toolbox"]
-requires = ["toga-core==0.4.8", "toga-iOS==0.4.8"]
+requires = ["toga-core==0.4.8", "toga-iOS==0.4.8", "requests==2.31.0", "urllib3<2", "colorama==0.4.6"]
 license = "MIT"
 license-files = ["LICENSE"]
 
