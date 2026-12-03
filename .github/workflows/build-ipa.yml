@@ -12,16 +12,16 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.10"
 
-      - name: 安装 briefcase
+      - name: 安装 briefcase 0.3.19
         run: |
           python -m pip install -U pip
-          python -m pip install -U briefcase
+          python -m pip install "briefcase==0.3.19"
           briefcase --version
 
       - name: 生成 iOS 工程
-        run: briefcase create iOS Xcode --no-input --log
+        run: briefcase --log create iOS
 
       - name: 创建自签代码签名证书
         run: |
