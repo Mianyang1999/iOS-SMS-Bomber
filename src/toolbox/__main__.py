@@ -1,19 +1,9 @@
 from toolbox.app import main
 
 if __name__ == "__main__":
-    app = main()
-    # briefcase 0.3.19 模板的委托类是 TogaAppDelegate（只为 0.3 系 toga 设计），
-    # 不会调用 toga 0.4.8 的 PythonAppDelegate.create()，导致 _startup() 无人
-    # 调用而黑屏。这里手动触发界面构建，再进入主循环。
-    try:
-        app._startup()
-    except Exception:
-        import os
-        import traceback
-        try:
-            with open(os.path.expanduser("~/Documents/crash.log"), "a", encoding="utf-8") as f:
-                f.write("[startup] " + traceback.format_exc() + "\n")
-        except Exception:
-            pass
-        raise
-    app.main_loop()
+    # main.c 时序（0.3.19 模板）：这里同步执行 → 返回后 main.c 调
+    # UIApplicationMain(delegate="PythonAppDelegate") → didFinishLaunching
+    # → App.app.create() → _startup()（界面构建，此时 sharedApplication 可用）。
+    # main_loop() 在 toga 0.4.8 iOS 上是非阻塞的，只把 asyncio loop
+    # 接入 iOS 事件循环，不要在这里手动调 _startup()。
+    main().main_loop()
