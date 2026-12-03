@@ -10,6 +10,8 @@ app_name = "toolbox"
 description = "一键工具箱"
 sources = ["src/toolbox"]
 requires = ["toga"]
+license = "MIT"
+license-files = ["LICENSE"]
 
 [tool.briefcase.app.toolbox.iOS]
 requires = []
