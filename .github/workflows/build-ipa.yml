@@ -24,7 +24,7 @@ jobs:
         run: |
           SITE=$(python -c "import site; print(site.getsitepackages()[0])")
           echo "site: $SITE"
-          printf 'import platform\nif not hasattr(platform, "ios_ver"):\n    def _ios_ver(release="", system_image_info=None, machine=""):\n        return (release, system_image_info, machine, False)\n    platform.ios_ver = _ios_ver\n' > "$SITE/sitecustomize.py"
+          printf 'import platform\nif not hasattr(platform, "ios_ver"):\n    def _ios_ver(release="26.5", system_image_info="26.5", machine="arm64", is_sim=False):\n        return (release, system_image_info, machine, is_sim)\n    platform.ios_ver = _ios_ver\nelse:\n    _orig = platform.ios_ver\n    def _ios_ver2(release="26.5", system_image_info="26.5", machine="arm64", is_sim=False):\n        return (release, system_image_info, machine, is_sim)\n    platform.ios_ver = _ios_ver2\n' > "$SITE/sitecustomize.py"
           python -c "import platform; print('ios_ver shim:', getattr(platform, 'ios_ver', None) is not None)"
 
       - name: 生成 iOS 工程
