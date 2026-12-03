@@ -1,5 +1,7 @@
 # 📱 iOS SMS Bomber · 短信电话测压工具箱
 
+[![Release](https://img.shields.io/github/v/release/Mianyang1999/iOS-SMS-Bomber)](releases) [![Downloads](https://img.shields.io/github/downloads/Mianyang1999/iOS-SMS-Bomber/total)](releases) [![Stars](https://img.shields.io/github/stars/Mianyang1999/iOS-SMS-Bomber?style=social)](stargazers) [![Build IPA](https://img.shields.io/badge/Actions-Build%20IPA-2088ff)](../../actions/workflows/build-ipa.yml)
+
 **iOS 短信测压 & 电话轰炸 一键工具箱** —— 图形界面，点按即用，无需命令行、无需电脑。
 
 > 主屏名称：短信电话测压 · Bundle ID：com.yg.tool.toolbox
