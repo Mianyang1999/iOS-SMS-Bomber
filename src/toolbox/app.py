@@ -307,8 +307,8 @@ def local_track(phone, ui):
                     json.dumps("短信#%d·%s" % (n, ln.strip()[:36]), ensure_ascii=False),
                     "true" if ("状态码：200" in ln or "成功：" in ln or "成功:" in ln) else "false",
                     "null"))
-            # 失败立即下一轮；成功补足到 5s 节拍
-            wait = 0 if not ok else max(0.0, gap - (time.time() - t0))
+            # 节拍统一 5s：失败也按 5s 间隔进入下一轮（不退出、不连打）
+            wait = max(0.0, gap - (time.time() - t0))
             for _ in range(int(wait * 4)):
                 if RUNNING["stop"]:
                     break
