@@ -21,7 +21,7 @@ jobs:
           briefcase --version
 
       - name: 生成 iOS 工程
-        run: briefcase --no-input --log create iOS
+        run: briefcase --no-input --log create iOS toolbox
 
       - name: 编译真机版（未签名）
         run: |
