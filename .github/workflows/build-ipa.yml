@@ -30,8 +30,8 @@ jobs:
           echo "xcodeproj: $PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | sed -n '/Targets:/,/Build Configurations:/p' | grep -v "Targets:\|Build Configurations:\|^$\|----" | head -1 | awk '{print $1}')
           echo "scheme: $SCHEME"
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build \
-            || xcodebuild -project "$PROJ" -target "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build \
+            || xcodebuild -project "$PROJ" -target "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build
 
       - name: 打包成 ipa
         run: |
