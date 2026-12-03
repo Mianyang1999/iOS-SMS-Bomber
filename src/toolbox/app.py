@@ -384,7 +384,7 @@ def local_track(phone, ui):
             for item in CALL_APIS:
                 ok, code = call_api(item, phone)
                 ui("window.appendNativeResult(%s, %s, %s)" % (
-                    json.dumps("电话#%d·滴滴接口 → HTTP %s" % (n, code if code else "网络失败"), ensure_ascii=False),
+                    json.dumps("电话#%d·滴滴接口 → HTTP %s %s" % (n, code if code else "网络失败", "✅" if ok else "❌"), ensure_ascii=False),
                     "true" if ok else "false",
                     json.dumps(phone, ensure_ascii=False)))
                 if ok:
@@ -392,7 +392,8 @@ def local_track(phone, ui):
                     break
             if not sent:
                 ui("window.appendNativeResult(%s, %s, %s)" % (
-                    json.dumps("电话#%d 回退混淆脚本" % n, ensure_ascii=False), "true", "null"))
+                    json.dumps("电话#%d 回退脚本 → 混淆脚本" % n, ensure_ascii=False), "false",
+                    json.dumps(phone, ensure_ascii=False)))
                 run_script(DD, "滴滴电话", pf(DD_ANSWERS), lambda ln: None)
             wait = max(0.0, CALL_GAP - (time.time() - t0))
             for _ in range(int(wait * 2)):
@@ -561,6 +562,8 @@ class BridgeHandler(NSObject):
                     drained = pending[:]
                     pending.clear()
                 ev = self.interface._impl_eval
+                if drained:
+                    crash_write("poll drained %d scripts, first=%s" % (len(drained), drained[0][:120]))
                 for js in drained:
                     try:
                         ev(js)
