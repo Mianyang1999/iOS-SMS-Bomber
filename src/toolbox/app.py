@@ -339,5 +339,35 @@ class ToolboxApp(toga.App):
         self._flush()
 
 
+def _install_crash_logger():
+    """崩溃日志写进 ~/Documents/crash.log，「文件」App 里可直接看。"""
+    import traceback
+
+    def _write(text):
+        try:
+            p = os.path.expanduser("~/Documents/crash.log")
+            with open(p, "a", encoding="utf-8") as f:
+                f.write("[%s] %s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), text))
+        except Exception:
+            pass
+
+    def _hook(t, v, b):
+        _write("".join(traceback.format_exception(t, v, b)))
+
+    try:
+        sys.excepthook = _hook
+        threading.excepthook = lambda a: _write(
+            "".join(traceback.format_exception(a.exc_type, a.exc_value, a.exc_traceback))
+        )
+    except Exception:
+        pass
+    _write("app.py loaded, python=%s, toga=%s" % (
+        sys.version.split()[0], getattr(toga, "__version__", "?")
+    ))
+
+
+_install_crash_logger()
+
+
 def main():
     return ToolboxApp("Toolbox", "com.yg.tool")
