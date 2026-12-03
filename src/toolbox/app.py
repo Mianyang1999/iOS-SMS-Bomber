@@ -273,59 +273,70 @@ def run_script(path, name, prefill, sink):
 
 
 def local_track(phone, ui):
-    """本地短信+电话双轨：同时运行，逐轮注入结果行。"""
+    """本地双轨：短信连续发；电话单独线程 60 秒一打（同时只能有一条进线）。"""
     def pf(answers):
         return "".join(
             (a.replace("{phone}", phone) if isinstance(a, str) else str(a)) + "\n"
             for a in answers
         ) + "\n" * 5
 
-    for i in range(1, LOCAL_ROUNDS + 1):
-        if RUNNING["stop"]:
-            break
-        if LOCAL_ROUNDS > 1:
-            ui("window.appendNativeResult('本地双轨 第%d轮启动', true, '短信+电话并行')" % i)
-        threads = []
-        results = {}
+    round_num = [0]
 
-        def track(name, path, prefill):
+    def sms_loop():
+        """短信：5 秒节拍；失败立即下一轮（同样 5s），成功等 5s 间隔。"""
+        gap = 5  # 短信节拍（秒）
+        n = 0
+        while not RUNNING["stop"]:
+            n += 1
+            t0 = time.time()
             lines = []
+            results = {}
 
             def sink(ln):
                 lines.append(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", ln))
                 if "状态码：200" in ln or "成功：" in ln or "成功:" in ln:
-                    results[name] = True
+                    results["ok"] = True
                 if "格式错误" in ln or "失败" in ln:
-                    results.setdefault(name, results.get(name, False))
+                    results["bad"] = True
 
-            ok = run_script(path, name, prefill, sink)
-            results[name] = bool(results.get(name)) or ok
-            # 关键行注入页面（最多 3 行，避免刷屏）
-            key_lines = [ln for ln in lines if ("状态码" in ln or "响应：" in ln or "执行数" in ln or "成功：" in ln)][:3]
+            run_script(SMS, "短信测压", pf(SMS_ANSWERS), sink)
+            ok = bool(results.get("ok")) and not results.get("bad")
+            key_lines = [ln for ln in lines if ("状态码" in ln or "响应：" in ln or "执行数" in ln or "成功：" in ln)][:2]
             for ln in key_lines:
                 ui("window.appendNativeResult(%s, %s, %s)" % (
-                    json.dumps(name + "·" + ln.strip()[:40], ensure_ascii=False),
+                    json.dumps("短信#%d·%s" % (n, ln.strip()[:36]), ensure_ascii=False),
                     "true" if ("状态码：200" in ln or "成功：" in ln or "成功:" in ln) else "false",
                     "null"))
-            results[name + "_done"] = True
+            # 失败立即下一轮；成功补足到 5s 节拍
+            wait = 0 if not ok else max(0.0, gap - (time.time() - t0))
+            for _ in range(int(wait * 4)):
+                if RUNNING["stop"]:
+                    break
+                time.sleep(0.25)
 
-        for name, path, prefill in (
-            ("短信测压(本地)", SMS, pf(SMS_ANSWERS)),
-            ("滴滴电话(本地)", DD, pf(DD_ANSWERS)),
-        ):
-            if not os.path.isfile(path):
-                ui("window.appendNativeResult(%s, false, '缺少脚本')" % json.dumps(name, ensure_ascii=False))
-                continue
-            th = threading.Thread(target=track, args=(name, path, prefill))
-            th.start()
-            threads.append(th)
-        for th in threads:
-            th.join()
-        if i < LOCAL_ROUNDS and LOCAL_INTERVAL > 0:
-            for _ in range(int(LOCAL_INTERVAL * 2)):
+    def dd_loop():
+        """电话：每 60 秒打一个（进线占用 60s，间隔 0），直到 stop。"""
+        CALL_GAP = 60  # 电话进线占用约 60s，紧贴 60s 节拍打下一个
+        n = 0
+        while not RUNNING["stop"]:
+            n += 1
+            t0 = time.time()
+            ui("window.appendNativeResult(%s, %s, %s)" % (
+                json.dumps("电话#%d 发起呼叫" % n, ensure_ascii=False), "true", "null"))
+            run_script(DD, "滴滴电话", pf(DD_ANSWERS), lambda ln: None)
+            wait = max(0.0, CALL_GAP - (time.time() - t0))
+            for _ in range(int(wait * 2)):
                 if RUNNING["stop"]:
                     break
                 time.sleep(0.5)
+
+    threads = []
+    for fn in (sms_loop, dd_loop):
+        th = threading.Thread(target=fn, daemon=True)
+        th.start()
+        threads.append(th)
+    for th in threads:
+        th.join()
 
 
 def sse_track(phone, ui, done_ui):
