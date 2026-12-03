@@ -69,6 +69,10 @@ jobs:
         run: |
           APP=$(find derived/Build/Products ./build -maxdepth 5 -name "*.app" 2>/dev/null | grep -iv simulator | head -1)
           echo "app: $APP"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 短信电话测压" "$APP/Info.plist" \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 短信电话测压" "$APP/Info.plist"
+          /usr/libexec/PlistBuddy -c "Set :CFBundleName 短信电话测压" "$APP/Info.plist" \
+            || /usr/libexec/PlistBuddy -c "Add :CFBundleName string 短信电话测压" "$APP/Info.plist"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
           zip -qry Toolbox-unsigned.ipa Payload
