@@ -23,15 +23,37 @@ jobs:
       - name: 生成 iOS 工程
         run: briefcase create iOS Xcode --no-input --log
 
-      - name: 编译真机版（未签名）
+      - name: 创建自签代码签名证书
+        run: |
+          openssl req -newkey rsa:2048 -nodes -keyout key.pem -x509 -days 3650 \
+            -out cert.pem -subj "/CN=Briefcase CI" \
+            -addext "keyUsage=digitalSignature" \
+            -addext "extendedKeyUsage=codeSigning"
+          openssl pkcs12 -export -inkey key.pem -in cert.pem -out cert.p12 \
+            -passout pass:briefcase -name "Briefcase CI"
+          security create-keychain -p briefcase build.keychain
+          security unlock-keychain -p briefcase build.keychain
+          security import cert.p12 -k build.keychain -P briefcase -T /usr/bin/codesign
+          security set-key-partition-list -S apple-tool:,apple: -k briefcase build.keychain
+          security list-keychains -s build.keychain
+          security default-keychain -s build.keychain
+          security find-identity -v -p codesigning build.keychain
+
+      - name: 编译真机版（未签名 ipa）
         run: |
           set -x
           PROJ=$(find build -name "*.xcodeproj" | head -1)
           echo "xcodeproj: $PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | sed -n '/Targets:/,/Build Configurations:/p' | grep -v "Targets:\|Build Configurations:\|^$\|----" | head -1 | awk '{print $1}')
           echo "scheme: $SCHEME"
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build \
-            || xcodebuild -project "$PROJ" -target "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGN_IDENTITY="-" CODE_SIGNING_REQUIRED=NO build
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="Briefcase CI" EXPANDED_CODE_SIGN_IDENTITY="Briefcase CI" \
+            -derivedDataPath derived build \
+            || xcodebuild -project "$PROJ" -target "$SCHEME" -configuration Release -sdk iphoneos \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="Briefcase CI" EXPANDED_CODE_SIGN_IDENTITY="Briefcase CI" \
+            build
 
       - name: 打包成 ipa
         run: |
@@ -53,7 +75,7 @@ jobs:
           echo "=== 查找 briefcase 日志 ==="
           for f in $(find . "$HOME" -maxdepth 3 -name "*briefcase*log*" 2>/dev/null | head -3); do
             echo "===== $f ====="
-            tail -n 150 "$f"
+            tail -n 120 "$f"
           done
           echo "=== build 目录结构 ==="
           find build -maxdepth 4 2>/dev/null | head -40
