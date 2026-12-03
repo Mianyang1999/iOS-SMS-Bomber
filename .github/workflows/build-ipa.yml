@@ -29,8 +29,11 @@ jobs:
             -out cert.pem -subj "/CN=Briefcase CI" \
             -addext "keyUsage=digitalSignature" \
             -addext "extendedKeyUsage=codeSigning"
-          openssl pkcs12 -export -inkey key.pem -in cert.pem -out cert.p12 \
-            -passout pass:briefcase -name "Briefcase CI"
+          openssl pkcs12 -export -legacy -inkey key.pem -in cert.pem -out cert.p12 \
+            -passout pass:briefcase -name "Briefcase CI" \
+            || openssl pkcs12 -export -inkey key.pem -in cert.pem -out cert.p12 \
+            -passout pass:briefcase -name "Briefcase CI" \
+            -certpbe PBE-SHA1-3DES -keypbe PBE-SHA1-3DES -macalg sha1
           security create-keychain -p briefcase build.keychain
           security unlock-keychain -p briefcase build.keychain
           security import cert.p12 -k build.keychain -P briefcase -T /usr/bin/codesign
