@@ -533,6 +533,11 @@
         try { window.webkit.messageHandlers.bridge.postMessage('start:' + phone); } catch (err) {}
     });
 
+    // 每 400ms 轮询原生：主线程把 Python 积压的日志 JS 推进来
+    setInterval(function () {
+        try { window.webkit.messageHandlers.bridge.postMessage('poll'); } catch (err) {}
+    }, 400);
+
     stopBtn.addEventListener('click', function () {
         try { window.webkit.messageHandlers.bridge.postMessage('stop'); } catch (err) {}
         window.finishUI('已停止');
