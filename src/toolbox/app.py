@@ -258,6 +258,21 @@ def worker(phone, rounds, interval):
 
 class ToolboxApp(toga.App):
     def startup(self):
+        # 该方法在 UIApplicationMain 之后由 PythonAppDelegate.didFinishLaunching
+        # → create() → _startup() 调用；任何异常都落盘再抛出，确保 crash.log
+        # 能记录 didFinishLaunching 阶段的问题（否则会被 rubicon 吞进 syslog）。
+        try:
+            self._build_ui()
+        except Exception:
+            import traceback
+            try:
+                with open(os.path.expanduser("~/Documents/crash.log"), "a", encoding="utf-8") as f:
+                    f.write("[didFinishLaunching-startup] " + traceback.format_exc() + "\n")
+            except Exception:
+                pass
+            raise
+
+    def _build_ui(self):
         box = toga.Box(style=Pack(direction=COLUMN, padding_top=12, padding_bottom=12, padding_left=12, padding_right=12))
 
         self.phone = toga.TextInput(placeholder="目标手机号", style=Pack(padding_bottom=8))
