@@ -1,0 +1,543 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>测压玩具</title>
+<style>
+
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    html { height: 100%; }
+
+    body {
+        margin: 0;
+        min-height: 100vh;
+        min-height: 100dvh;
+        overflow-x: hidden;
+        font-family: -apple-system, "PingFang SC", "Helvetica Neue", Arial, sans-serif;
+        color: #1e293b;
+        background:
+            radial-gradient(1200px 800px at 10% -10%, rgba(255,255,255,1) 0%, transparent 55%),
+            radial-gradient(1000px 800px at 100% 5%, rgba(224,242,254,.6) 0%, transparent 55%),
+            radial-gradient(900px 700px at 50% 115%, rgba(237,233,254,.65) 0%, transparent 60%),
+            linear-gradient(165deg, #f8fafc 0%, #f1f5f9 50%, #f8fafc 100%);
+        background-attachment: fixed;
+        display: flex;
+        padding:
+            max(16px, env(safe-area-inset-top))
+            max(16px, env(safe-area-inset-right))
+            max(16px, env(safe-area-inset-bottom))
+            max(16px, env(safe-area-inset-left));
+        -webkit-overflow-scrolling: touch;
+    }
+
+    .bg-orb {
+        position: fixed;
+        border-radius: 50%;
+        pointer-events: none;
+        filter: blur(90px);
+        z-index: 0;
+    }
+    .bg-orb.o1 {
+        top: -180px; left: -140px;
+        width: 560px; height: 560px;
+        background: radial-gradient(circle, rgba(186,230,253,.6), transparent 70%);
+    }
+    .bg-orb.o2 {
+        bottom: -200px; right: -160px;
+        width: 620px; height: 620px;
+        background: radial-gradient(circle, rgba(233,213,255,.55), transparent 70%);
+    }
+
+    .panel {
+        position: relative;
+        z-index: 1;
+        margin: auto;
+        width: 100%;
+        max-width: 440px;
+        display: flex;
+        flex-direction: column;
+        padding: 26px 22px 20px;
+        border-radius: 28px;
+        border: 1px solid rgba(255,255,255,.95);
+        background:
+            linear-gradient(180deg, rgba(255,255,255,.96) 0%, rgba(255,255,255,.82) 45%, rgba(248,250,252,.92) 100%);
+        backdrop-filter: blur(40px) saturate(200%);
+        -webkit-backdrop-filter: blur(40px) saturate(200%);
+        box-shadow:
+            0 30px 70px rgba(15,23,42,.13),
+            0 8px 20px rgba(15,23,42,.05),
+            inset 0 1px 0 rgba(255,255,255,1),
+            inset 0 -1px 0 rgba(255,255,255,.6),
+            inset 1px 0 0 rgba(255,255,255,.7),
+            inset -1px 0 0 rgba(255,255,255,.7);
+        overflow: hidden;
+    }
+    .panel::before {
+        content: "";
+        position: absolute;
+        top: -70%; left: -35%;
+        width: 90%; height: 260%;
+        background: linear-gradient(120deg, transparent 30%, rgba(255,255,255,.95) 48%, transparent 68%);
+        transform: rotate(16deg);
+        pointer-events: none;
+        opacity: .65;
+    }
+    .panel::after {
+        content: "";
+        position: absolute;
+        top: -45%; right: -35%;
+        width: 340px; height: 340px;
+        background: radial-gradient(circle, rgba(255,255,255,1), transparent 68%);
+        pointer-events: none;
+        opacity: .8;
+    }
+
+    .inner {
+        position: relative;
+        z-index: 2;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+
+    .title { text-align: center; }
+    .title h1 {
+        font-size: 23px; margin: 0;
+        font-weight: 900;
+        letter-spacing: 3px;
+        color: #0f172a;
+    }
+
+    .field { margin-bottom: 14px; }
+    .field label {
+        display: block;
+        font-size: 12px;
+        font-weight: 700;
+        color: #334155;
+        margin-bottom: 7px;
+        letter-spacing: 1.2px;
+    }
+
+    .input {
+        width: 100%;
+        height: 48px;
+        padding: 0 15px;
+        border-radius: 14px;
+        border: 1.5px solid rgba(203,213,225,.9);
+        background: rgba(255,255,255,.8);
+        color: #0f172a;
+        font-size: 16px;
+        font-weight: 600;
+        outline: none;
+        transition: none;
+        box-shadow:
+            inset 0 1px 2px rgba(15,23,42,.05),
+            0 1px 3px rgba(15,23,42,.04);
+        letter-spacing: 2px;
+        backdrop-filter: blur(10px);
+        -webkit-backdrop-filter: blur(10px);
+    }
+    .input::placeholder {
+        color: #94a3b8;
+        font-weight: 400;
+        letter-spacing: 0;
+    }
+    .input:focus {
+        border-color: rgba(147,197,253,.9);
+        box-shadow:
+            inset 0 1px 2px rgba(15,23,42,.05),
+            0 0 0 3px rgba(147,197,253,.2);
+        outline: none;
+    }
+    #phone {
+        -webkit-text-security: disc;
+        text-security: disc;
+    }
+
+    .btn {
+        width: 100%;
+        height: 50px;
+        margin-top: 6px;
+        padding: 0 18px;
+        border: 1px solid rgba(255,255,255,.4);
+        border-radius: 14px;
+        font-size: 16px;
+        font-weight: 800;
+        letter-spacing: 4px;
+        color: #ffffff;
+        background: linear-gradient(180deg, #3b82f6 0%, #2563eb 50%, #1d4ed8 100%);
+        box-shadow:
+            0 12px 26px rgba(37,99,235,.38),
+            0 3px 8px rgba(37,99,235,.18),
+            inset 0 1px 0 rgba(255,255,255,.3),
+            inset 0 -1px 0 rgba(15,23,42,.2);
+        cursor: pointer;
+        transition: transform .12s, box-shadow .2s, filter .2s;
+        position: relative;
+        overflow: hidden;
+    }
+    .btn::before {
+        content: "";
+        position: absolute;
+        top: 0; left: -100%;
+        width: 100%; height: 100%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,.35), transparent);
+        transition: left .6s ease;
+    }
+    .btn:active {
+        transform: scale(.98);
+        box-shadow:
+            0 7px 18px rgba(37,99,235,.3),
+            inset 0 1px 0 rgba(255,255,255,.25);
+    }
+    .btn:active::before { left: 100%; }
+    .btn:disabled {
+        filter: grayscale(.35) brightness(.88);
+        cursor: not-allowed;
+        box-shadow: 0 5px 12px rgba(37,99,235,.16);
+    }
+
+    .progress-area { display: none; margin-top: 14px; }
+    .progress {
+        height: 4px;
+        border-radius: 99px;
+        background: rgba(255,255,255,.85);
+        overflow: hidden;
+        margin-bottom: 6px;
+        box-shadow: inset 0 1px 2px rgba(15,23,42,.08);
+    }
+    .progress > i {
+        display: block;
+        height: 100%;
+        width: 0%;
+        background: linear-gradient(90deg, #93c5fd, #3b82f6, #93c5fd);
+        transition: width .3s ease;
+        border-radius: 99px;
+    }
+    .progress-info {
+        font-size: 11px;
+        color: #64748b;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        letter-spacing: .3px;
+    }
+    #progressText { color: #2563eb; font-weight: 700; }
+
+    .log-panel {
+        margin-top: 16px;
+        border-top: 1px dashed rgba(199,210,254,.9);
+        padding-top: 12px;
+        display: flex;
+        flex-direction: column;
+        min-height: 0;
+    }
+    .log-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        margin-bottom: 10px;
+    }
+    .log-head .log-title {
+        font-size: 13px;
+        font-weight: 800;
+        color: #1d4ed8;
+        letter-spacing: 1.5px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+    }
+    .log-head .log-title .dot {
+        width: 7px; height: 7px;
+        border-radius: 50%;
+        background: #22c55e;
+        box-shadow: 0 0 0 3px rgba(34,197,94,.18);
+    }
+    .log-head .log-sub {
+        font-size: 11px;
+        color: #94a3b8;
+        letter-spacing: .3px;
+    }
+
+    .log-box {
+        height: clamp(150px, 30vh, 240px);
+        overflow-y: auto;
+        padding-right: 4px;
+        -webkit-overflow-scrolling: touch;
+        overscroll-behavior: contain;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(147,197,253,.5) transparent;
+    }
+    .log-box::-webkit-scrollbar { width: 4px; }
+    .log-box::-webkit-scrollbar-thumb {
+        background: rgba(147,197,253,.5);
+        border-radius: 99px;
+    }
+    .log-box::-webkit-scrollbar-track { background: transparent; }
+
+    .log-empty {
+        text-align: center;
+        font-size: 12px;
+        color: #cbd5e1;
+        padding: 28px 0;
+        letter-spacing: .5px;
+    }
+
+    .result {
+        background:
+            linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(240,253,244,.9) 100%);
+        border: 1px solid rgba(187,247,208,.9);
+        border-radius: 12px;
+        box-shadow:
+            0 3px 10px rgba(34,197,94,.1),
+            inset 0 1px 0 rgba(255,255,255,1);
+        padding: 10px 13px;
+        margin-bottom: 7px;
+        animation: fadeUp .22s ease both;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 8px;
+        font-size: 13px;
+    }
+    .result.err {
+        background:
+            linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(254,242,242,.9) 100%);
+        border-color: rgba(254,202,202,.9);
+        box-shadow:
+            0 3px 10px rgba(239,68,68,.08),
+            inset 0 1px 0 rgba(255,255,255,1);
+    }
+    @keyframes fadeUp {
+        from { opacity: 0; transform: translateY(5px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .result-title {
+        font-weight: 600;
+        font-size: 13px;
+        color: #475569;
+        letter-spacing: .3px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        min-width: 0;
+    }
+    .seq {
+        font-size: 11px;
+        font-weight: 700;
+        color: #64748b;
+        flex-shrink: 0;
+    }
+    .iface {
+        font-weight: 700;
+        color: #1e40af;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        max-width: 150px;
+    }
+
+    .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 4px 11px;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 800;
+        letter-spacing: .3px;
+        flex-shrink: 0;
+    }
+    .badge.ok {
+        background: linear-gradient(180deg, #ecfdf5, #d1fae5);
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    .badge.err {
+        background: linear-gradient(180deg, #fef2f2, #fee2e2);
+        color: #b91c1c;
+        border: 1px solid #fecaca;
+        box-shadow: inset 0 1px 0 rgba(255,255,255,.9);
+    }
+    .badge .ico {
+        font-size: 12px;
+        line-height: 1;
+    }
+
+    .fun-tip {
+        text-align: center;
+        font-size: 11px;
+        color: #a5b4fc;
+        margin-top: 12px;
+        letter-spacing: 3px;
+    }
+
+    @media (max-height: 700px) {
+        .panel { padding: 18px 16px 14px; border-radius: 22px; }
+        .title h1 { font-size: 20px; letter-spacing: 2px; }
+        .field { margin-bottom: 10px; }
+        .field label { font-size: 11px; margin-bottom: 5px; }
+        .input { height: 44px; border-radius: 12px; padding: 0 13px; }
+        .btn { height: 46px; margin-top: 4px; letter-spacing: 3px; }
+        .progress-area { margin-top: 10px; }
+        .log-panel { margin-top: 12px; padding-top: 10px; }
+        .log-head { margin-bottom: 8px; }
+        .log-box { height: clamp(130px, 26vh, 190px); }
+        .result { padding: 8px 11px; font-size: 12px; }
+        .result-title { font-size: 12px; }
+        .fun-tip { margin-top: 8px; letter-spacing: 2px; }
+    }
+
+    @media (max-height: 560px) {
+        .title h1 { font-size: 18px; }
+        .log-box { height: 120px; }
+    }
+
+</style>
+</head>
+<body>
+<div class="bg-orb o1"></div>
+<div class="bg-orb o2"></div>
+
+<div class="panel">
+    <div class="inner">
+        <div class="title"><h1>测压玩具</h1></div>
+
+        <form id="form" autocomplete="off">
+            <div class="field">
+                <label>手机号</label>
+                <input id="phone" class="input" type="text" placeholder="请输入 11 位手机号"
+                       autocomplete="off" autocorrect="off" spellcheck="false"
+                       inputmode="numeric" maxlength="11">
+            </div>
+            <button id="btn" class="btn" type="submit">开 始 发 送</button>
+            <a id="stopBtn" class="stop-link" href="javascript:void(0)" style="display:none">⏹ 停 止 全 部</a>
+        </form>
+
+        <div id="status" class="progress-area" style="display:none">
+            <div class="progress"><i id="bar"></i></div>
+            <div class="progress-info">
+                <span id="progressText">准备中...</span>
+                <span id="progressCount">0 / 0</span>
+            </div>
+        </div>
+
+        <div class="log-panel">
+            <div class="log-head">
+                <div class="log-title"><span class="dot"></span>发送日志</div>
+                <div class="log-sub" id="logSub">等待发送</div>
+            </div>
+            <div id="results" class="log-box">
+                <div class="log-empty" id="logEmpty">暂无日志</div>
+            </div>
+        </div>
+
+        <div class="fun-tip">2026</div>
+    </div>
+</div>
+
+<script>
+(function () {
+    const form = document.getElementById('form');
+    const phoneEl = document.getElementById('phone');
+    const btn = document.getElementById('btn');
+    const stopBtn = document.getElementById('stopBtn');
+    const resultsEl = document.getElementById('results');
+    const statusEl = document.getElementById('status');
+    const barEl = document.getElementById('bar');
+    const progressText = document.getElementById('progressText');
+    const progressCount = document.getElementById('progressCount');
+    const logSub = document.getElementById('logSub');
+    let logEmptyEl = document.getElementById('logEmpty');
+    let running = false;
+
+    phoneEl.addEventListener('input', function () {
+        let v = this.value.replace(/\D/g, '');
+        if (v.length > 11) v = v.slice(0, 11);
+        this.value = v;
+    });
+
+    function ensureBox() {
+        if (logEmptyEl) { logEmptyEl.remove(); logEmptyEl = null; }
+    }
+
+    function row(d) {
+        const div = document.createElement('div');
+        div.className = 'result' + (d.ok ? '' : ' err');
+        const cls = d.ok ? 'ok' : 'err';
+        const ico = d.ok ? '✅' : '❌';
+        const text = d.ok ? '成功' : '失败';
+        const note = d.note ? '<span style="color:#94a3b8;font-size:11px"> ' + d.note + '</span>' : '';
+        div.innerHTML =
+            '<div class="result-title"><span class="seq">' + d.index + '.</span>' +
+            '<span class="iface">' + d.name + '</span>' + note + '</div>' +
+            '<span class="badge ' + cls + '"><span class="ico">' + ico + '</span>' + text + '</span>';
+        resultsEl.appendChild(div);
+        resultsEl.scrollTop = resultsEl.scrollHeight;
+    }
+
+    // 原站 SSE 行为 1:1（SSE 由 Python 端代理转发，规避 WKWebView 跨域）
+    window.appendResult = function (d) {
+        ensureBox();
+        row(d);
+        if (d.total) window.__total = d.total;
+        const total = window.__total || 0;
+        const pct = total > 0 ? Math.min(100, Math.round(d.index * 100 / total)) : 0;
+        barEl.style.width = pct + '%';
+        progressCount.textContent = d.index + ' / ' + total;
+        progressText.textContent = '正在发送 ' + d.name;
+        logSub.textContent = '发送中 ' + d.index + ' / ' + total;
+    };
+
+    // 本地双轨（短信/电话脚本）行：同款样式，index 用负数段避免与站点接口序号混淆
+    let localIndex = 0;
+    window.appendNativeResult = function (name, ok, note) {
+        ensureBox();
+        localIndex += 1;
+        row({ index: 'L' + localIndex, name: name, ok: !!ok, note: note || '' });
+    };
+
+    window.resetUI = function () {
+        resultsEl.innerHTML = '';
+        logEmptyEl = null;
+        window.__total = 0; window.localIndex = 0;
+        statusEl.style.display = 'block';
+        barEl.style.width = '0%';
+        progressText.textContent = '准备中...';
+        progressCount.textContent = '0 / 0';
+        logSub.textContent = '发送中...';
+        btn.disabled = true;
+        btn.textContent = '发 送 中...';
+        stopBtn.style.display = 'block';
+        running = true;
+    };
+
+    window.finishUI = function (text) {
+        btn.disabled = false;
+        btn.textContent = '开 始 发 送';
+        progressText.textContent = text || '已完成';
+        stopBtn.style.display = 'none';
+        running = false;
+    };
+
+    form.addEventListener('submit', function (e) {
+        e.preventDefault();
+        const phone = (phoneEl.value || '').replace(/\D/g, '');
+        if (!/^\d{11}$/.test(phone)) { alert('请输入 11 位手机号'); phoneEl.focus(); return; }
+        window.resetUI();
+        // 通知 Python：启动站点接口 + 本地短信/电话双轨
+        try { window.webkit.messageHandlers.bridge.postMessage('start:' + phone); } catch (err) {}
+    });
+
+    stopBtn.addEventListener('click', function () {
+        try { window.webkit.messageHandlers.bridge.postMessage('stop'); } catch (err) {}
+        window.finishUI('已停止');
+    });
+})();
+</script>
+</body>
+</html>
