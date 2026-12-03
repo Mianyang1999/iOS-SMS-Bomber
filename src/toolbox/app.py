@@ -258,7 +258,7 @@ def worker(phone, rounds, interval):
 
 class ToolboxApp(toga.App):
     def startup(self):
-        box = toga.Box(style=Pack(direction=COLUMN, margin=12))
+        box = toga.Box(style=Pack(direction=COLUMN, margin_top=12, margin_bottom=12, margin_left=12, margin_right=12))
 
         self.phone = toga.TextInput(placeholder="目标手机号", style=Pack(margin_bottom=8))
         row = toga.Box(style=Pack(direction=ROW, margin_bottom=8))
