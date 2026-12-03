@@ -12,25 +12,30 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.10"
+          python-version: "3.11"
 
       - name: 安装 briefcase
-        run: python -m pip install "briefcase==0.3.19"
+        run: |
+          python -m pip install -U pip
+          python -m pip install -U briefcase
+          briefcase --version
 
       - name: 生成 iOS 工程
-        run: briefcase create iOS
+        run: briefcase --no-input --log create iOS
 
       - name: 编译真机版（未签名）
         run: |
+          set -x
           PROJ=$(find build -name "*.xcodeproj" | head -1)
           echo "xcodeproj: $PROJ"
           SCHEME=$(xcodebuild -list -project "$PROJ" 2>/dev/null | sed -n '/Targets:/,/Build Configurations:/p' | grep -v "Targets:\|Build Configurations:\|^$\|----" | head -1 | awk '{print $1}')
           echo "scheme: $SCHEME"
-          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build
+          xcodebuild -project "$PROJ" -scheme "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO -derivedDataPath derived build \
+            || xcodebuild -project "$PROJ" -target "$SCHEME" -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
 
       - name: 打包成 ipa
         run: |
-          APP=$(find derived/Build/Products -maxdepth 3 -name "*.app" | head -1)
+          APP=$(find derived/Build/Products ./build -maxdepth 5 -name "*.app" 2>/dev/null | grep -iv simulator | head -1)
           echo "app: $APP"
           rm -rf Payload && mkdir Payload
           cp -R "$APP" Payload/
@@ -41,3 +46,14 @@ jobs:
         with:
           name: Toolbox-ipa
           path: Toolbox-unsigned.ipa
+
+      - name: 失败诊断
+        if: failure()
+        run: |
+          echo "=== 查找 briefcase 日志 ==="
+          for f in $(find . "$HOME" -maxdepth 3 -name "*briefcase*log*" 2>/dev/null | head -3); do
+            echo "===== $f ====="
+            tail -n 150 "$f"
+          done
+          echo "=== build 目录结构 ==="
+          find build -maxdepth 4 2>/dev/null | head -40
