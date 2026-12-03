@@ -10,6 +10,9 @@ import toga
 from toga.style import Pack
 from toga.style.pack import COLUMN, ROW
 
+# iOS 上强制使用 iOS 后端（防止误装/误选 cocoa 后端导致闪退）
+os.environ.setdefault("TOGA_BACKEND", "toga_iOS")
+
 # ============ 固定配置（要改就改这里） ============
 # 短信测压启动时要依次回答的内容；{phone} 会被替换成输入框里的手机号
 SMS_ANSWERS = ["{phone}"]
