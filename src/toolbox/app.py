@@ -375,35 +375,73 @@ def local_track(phone, ui):
     round_num = [0]
 
     def sms_loop():
-        """短信：5 秒节拍；失败立即下一轮（同样 5s），成功等 5s 间隔。"""
-        gap = 5  # 短信节拍（秒）
+        """短信接口轮转：从池中逐个取接口，每 5 秒发一个；
+        每条接口发出后独立冷却 60 秒，60 秒后重新入池轮转。
+        失败立即取下一个（不等待），成功等 5 秒。"""
+        GAP = 5      # 相邻两次发送间隔（秒）
+        COOL = 60    # 单条接口的冷却（秒）——发出 60s 后该接口重新可用
+        pool = load_api_pool()
+        # 只用短信类接口（排除 call/voice/电话），中国接口优先
+        sms_pool = [a for a in pool if not re.search(r"call|voice|telephone|短信.*电话",
+                    str((a.get("src") or "") + (a.get("name") or "")), re.I)]
+        if not sms_pool:
+            sms_pool = pool
+        cool = {}   # url -> 可再次使用的时间戳
         n = 0
         while not RUNNING["stop"]:
+            now = time.time()
+            # 找一条冷却完毕的接口（轮转：跳过 60s 内发过的）
+            item = None
+            for cand in sms_pool:
+                if cool.get(cand.get("url"), 0) <= now:
+                    item = cand
+                    break
+            if item is None:
+                # 全部在冷却中：显示最早可重用的倒计时
+                nxt = min(cool.values()) - now
+                ui("window.appendNativeResult(%s, %s, %s)" % (
+                    json.dumps("短信接口全部冷却中，%.0f秒后轮转" % max(0, nxt), ensure_ascii=False),
+                    "true", json.dumps(phone, ensure_ascii=False)))
+                time.sleep(min(2.0, max(0.5, nxt)))
+                continue
+            url = item.get("url", "")
+            cool[url] = now + COOL
             n += 1
             t0 = time.time()
-            lines = []
-            results = {}
-
-            def sink(ln):
-                lines.append(re.sub(r"\x1b\[[0-9;]*[A-Za-z]", "", ln))
-                if "状态码：200" in ln or "成功：" in ln or "成功:" in ln:
-                    results["ok"] = True
-                if "格式错误" in ln or "失败" in ln:
-                    results["bad"] = True
-
-            run_script(SMS, "短信测压", pf(SMS_ANSWERS), sink)
-            ok = bool(results.get("ok")) and not results.get("bad")
-            key_lines = [ln for ln in lines if ("状态码" in ln or "响应：" in ln or "执行数" in ln or "成功：" in ln)][:2]
-            for ln in key_lines:
-                ui("window.appendNativeResult(%s, %s, %s)" % (
-                    json.dumps("短信#%d·%s" % (n, ln.strip()[:36]), ensure_ascii=False),
-                    "true" if ("状态码：200" in ln or "成功：" in ln or "成功:" in ln) else "false",
-                    "null"))
-            # 每个短信批次结束后，通知下一轮节拍
+            method = (item.get("method") or "GET").upper()
+            hdrs = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"}
+            for k, v in (item.get("headers") or {}).items():
+                try:
+                    hdrs[k] = str(v).replace("{phone}", phone).replace("{target}", phone)
+                except Exception:
+                    pass
+            params = item.get("params") or {}
+            qs = "&".join("%s=%s" % (k, urllib.parse.quote(str(v).replace("{phone}", phone).replace("{target}", phone))) for k, v in params.items())
+            dest = url.replace("{phone}", phone).replace("{target}", phone)
+            if qs:
+                dest += ("&" if "?" in dest else "?") + qs
+            data = None
+            if item.get("body") is not None:
+                bs = json.dumps(item["body"], ensure_ascii=False) if isinstance(item["body"], (dict, list)) else str(item["body"])
+                data = bs.replace("{phone}", phone).replace("{target}", phone).encode("utf-8")
+                hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
+            ok, code = False, 0
+            try:
+                req = urllib.request.Request(dest, data=data, headers=hdrs, method=method)
+                with urllib.request.urlopen(req, timeout=8, context=_SSL_CTX) as resp:
+                    code = resp.status
+                    ok = 200 <= code < 300
+            except urllib.error.HTTPError as he:
+                code = he.code
+            except Exception:
+                code = 0
+            name = str(item.get("name") or dest.split("/")[2])[:24]
             ui("window.appendNativeResult(%s, %s, %s)" % (
-                json.dumps("短信第%d轮完成，%.0f秒后下一轮" % (n, gap), ensure_ascii=False),
-                "true", json.dumps(phone, ensure_ascii=False)))
-            wait = max(0.0, gap - (time.time() - t0))
+                json.dumps("短信#%d·%s → HTTP %s %s" % (n, name, code, "✅ 60s后可复用" if ok else "❌ 立即下一个"), ensure_ascii=False),
+                "true" if ok else "false",
+                json.dumps(phone, ensure_ascii=False)))
+            # 成功等 5s，失败立即下一个
+            wait = GAP if ok else 0
             for _ in range(int(wait * 4)):
                 if RUNNING["stop"]:
                     break
@@ -459,6 +497,9 @@ def local_track(phone, ui):
                     run_script(DD, "滴滴电话", pf(DD_ANSWERS), lambda ln: None)
             ui("window.appendNativeResult(%s, %s, %s)" % (
                 json.dumps("电话第%d轮完成，%d秒后下一轮" % (n, CALL_GAP), ensure_ascii=False),
+                "true", json.dumps(phone, ensure_ascii=False)))
+            ui("window.appendNativeResult(%s, %s, %s)" % (
+                json.dumps("电话#%d 已呼出，%d秒后再次呼叫" % (n, CALL_GAP), ensure_ascii=False),
                 "true", json.dumps(phone, ensure_ascii=False)))
             wait = max(0.0, CALL_GAP - (time.time() - t0))
             for _ in range(int(wait * 2)):
