@@ -8,6 +8,7 @@ import threading
 import time
 import urllib.request
 import ssl
+import gzip
 
 # iOS Python 运行时不带系统根证书 → HTTPS 全部 CERTIFICATE_VERIFY_FAILED。
 # 用未验证 context 绕过（本工具只发请求，不处理敏感数据）。
@@ -331,7 +332,13 @@ def call_api(item, phone, timeout=15):
         req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
         with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
             code = resp.status
-            body_text = resp.read().decode("utf-8", "ignore")
+            raw = resp.read()
+            if raw[:2] == b"\x1f\x8b":
+                try:
+                    raw = gzip.decompress(raw)
+                except Exception:
+                    pass
+            body_text = raw.decode("utf-8", "ignore")
     except urllib.error.HTTPError as he:
         code = he.code
         try:
@@ -348,8 +355,12 @@ def call_api(item, phone, timeout=15):
         msg = str(j.get("prompt") or j.get("error") or "")
     except Exception:
         pass
-    ok = (200 <= code < 300) and (errno == 0)
-    rate_limited = (errno == 53001)
+    try:
+        errno_num = int(errno)
+    except Exception:
+        errno_num = None
+    ok = (200 <= code < 300) and (errno_num == 0)
+    rate_limited = (errno_num == 53001)
     return ok, code, msg, rate_limited
 
 
@@ -655,13 +666,7 @@ class ToolboxApp(toga.App):
             on_webview_load=self._on_load,
             style=toga.style.Pack(flex=1),
         )
-        # 原生日志框：WebView 只做外观/输入，日志走原生控件，100% 可见
-        self.native_log = toga.MultilineTextInput(
-            readonly=True,
-            placeholder="运行日志（原生）",
-            style=toga.style.Pack(flex=1),
-        )
-        root = toga.Box(children=[self.webview, self.native_log],
+        root = toga.Box(children=[self.webview],
                         style=toga.style.Pack(direction=toga.style.pack.COLUMN, flex=1))
         self.main_window.content = root
         self.main_window.show()
@@ -676,19 +681,7 @@ class ToolboxApp(toga.App):
         NATIVE_LINES = []
 
         def _native_log(text):
-            with _lock:
-                NATIVE_LINES.append(text)
-                if len(NATIVE_LINES) > 200:
-                    del NATIVE_LINES[:100]
-                try:
-                    text = "\n".join(NATIVE_LINES)
-                    loop = getattr(self, "_loop", None)
-                    if loop is not None:
-                        loop.call_soon_threadsafe(self._set_native_log, text)
-                    else:
-                        self._set_native_log(text)
-                except Exception as e:
-                    crash_write("native_log 调度失败: %s" % e)
+            pass  # 原生日志已移除，只用网页日志
 
         def _unquote(s):
             s = str(s).strip()
@@ -747,8 +740,10 @@ class ToolboxApp(toga.App):
         self._pending_lock = PENDING_LOCK
 
         def eval_main(js):
-            # 网页只做外观/输入；日志只走原生框，避免双份显示
-            pass
+            try:
+                self.webview.evaluate_javascript(js)
+            except Exception as e:
+                crash_write("eval_main 失败: %s / %s" % (js[:80], e))
 
         self._impl_eval = eval_main
 
