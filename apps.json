@@ -1,0 +1,23 @@
+{
+  "name": "iOS-SMS-Bomber",
+  "identifier": "com.mianyang1999.ios-sms-bomber",
+  "sourceURL": "https://raw.githubusercontent.com/Mianyang1999/iOS-SMS-Bomber/main/apps.json",
+  "apps": [
+    {
+      "name": "短信电话测压",
+      "bundleIdentifier": "com.yg.tool.toolbox",
+      "developerName": "Mianyang1999",
+      "subtitle": "103接口 · 5秒轮转 · 一键短信电话",
+      "description": "开源 iOS 短信/电话测压工具箱，Python + briefcase 编译。103 条去重接口池（26 中国 + 77 海外），每 5 秒轮发一条、单接口 60 秒冷却复用；电话 60 秒一呼；日志只显示成功、手机号明文；GitHub Actions 云端一键编译未签名 IPA。仅供学习交流与测试自己的号码。",
+      "version": "1.1.4",
+      "currentVersion": "1.1.4",
+      "size": 12849738,
+      "downloadURL": "https://github.com/Mianyang1999/iOS-SMS-Bomber/releases/download/v1.1.4/Toolbox-unsigned.ipa",
+      "iconURL": "https://raw.githubusercontent.com/Mianyang1999/iOS-SMS-Bomber/main/icon.png",
+      "screenshots": [],
+      "permissions": {
+        "network": true
+      }
+    }
+  ]
+}
