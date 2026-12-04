@@ -726,19 +726,19 @@ class ToolboxApp(toga.App):
                         name = _unquote(parts[0])
                         ok = "✅" if "true" in parts[1].lower() else "❌"
                         note = _unquote(parts[2]) if len(parts) > 2 and parts[2] != "null" else ""
-                        _native_log("%s %s %s" % (ok, name, note))
+                        if ok:  # 只显示成功
+                            _native_log("%s %s %s" % (ok, name, note))
                 elif "appendResult(" in js:
                     inner = js.split("appendResult(", 1)[1].rsplit(")", 1)[0]
                     try:
                         d = json.loads(inner)
-                        _native_log("%s 站点接口#%s %s %s" % (
-                            "✅" if d.get("ok") else "❌", d.get("index", "?"),
-                            d.get("name", ""), "" if d.get("ok") else "失败"))
+                        if d.get("ok"):  # 只显示成功
+                            _native_log("✅ 站点接口#%s %s" % (d.get("index", "?"), d.get("name", "")))
                     except Exception:
                         pass
                 elif "finishUI(" in js:
                     inner = js.split("finishUI(", 1)[1].rsplit(")", 1)[0]
-                    _native_log("== " + _unquote(inner) + " ==")
+                    _native_log("== " + _unquote(inner) + " ==")  # 完成状态保留显示
             except Exception as e:
                 crash_write("native parse 失败: %s / %s" % (js[:80], e))
 
@@ -747,10 +747,8 @@ class ToolboxApp(toga.App):
         self._pending_lock = PENDING_LOCK
 
         def eval_main(js):
-            try:
-                self.webview.evaluate_javascript(js)
-            except Exception as e:
-                crash_write("eval_main 失败: %s / %s" % (js[:80], e))
+            # 网页只做外观/输入；日志只走原生框，避免双份显示
+            pass
 
         self._impl_eval = eval_main
 
