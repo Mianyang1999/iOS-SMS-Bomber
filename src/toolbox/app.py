@@ -7,6 +7,11 @@ import sys
 import threading
 import time
 import urllib.request
+import ssl
+
+# iOS Python 运行时不带系统根证书 → HTTPS 全部 CERTIFICATE_VERIFY_FAILED。
+# 用未验证 context 绕过（本工具只发请求，不处理敏感数据）。
+_SSL_CTX = ssl._create_unverified_context()
 
 import toga
 from rubicon.objc import NSObject, objc_method
@@ -66,7 +71,7 @@ def load_api_pool():
     """接口池：远程热更新优先，失败用内置副本。"""
     try:
         req = urllib.request.Request(APIS_REMOTE, headers={"User-Agent": "Mozilla/5.0"})
-        with urllib.request.urlopen(req, timeout=10) as r:
+        with urllib.request.urlopen(req, timeout=10, context=_SSL_CTX) as r:
             data = json.loads(r.read().decode("utf-8"))
         if isinstance(data, list) and data:
             log("[*] 接口池远程加载: %d 条" % len(data))
@@ -186,7 +191,7 @@ def _install_fallbacks():
                         else:
                             body = str(data).encode()
                     req = _ur.Request(url, data=body, headers=hdrs, method=method.upper())
-                    with _ur.urlopen(req, timeout=timeout) as r:
+                    with _ur.urlopen(req, timeout=timeout, context=_SSL_CTX) as r:
                         return _Resp(r, r.read())
                 except Exception as e:
                     raise RuntimeError(str(e))
@@ -324,7 +329,7 @@ def call_api(item, phone, timeout=15):
     body_text = ""
     try:
         req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
+        with urllib.request.urlopen(req, timeout=timeout, context=_SSL_CTX) as resp:
             code = resp.status
             body_text = resp.read().decode("utf-8", "ignore")
     except urllib.error.HTTPError as he:
@@ -461,7 +466,7 @@ def sse_track(phone, ui, done_ui):
         "Accept": "text/event-stream",
     })
     try:
-        resp = urllib.request.urlopen(req, timeout=90)
+        resp = urllib.request.urlopen(req, timeout=90, context=_SSL_CTX)
     except Exception as e:
         ui("window.finishUI(%s)" % json.dumps("错误：" + str(e)[:80], ensure_ascii=False))
         return
@@ -554,7 +559,7 @@ def apis_track(phone, ui):
                 code = 0
                 try:
                     r = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-                    with urllib.request.urlopen(r, timeout=8) as resp:
+                    with urllib.request.urlopen(r, timeout=8, context=_SSL_CTX) as resp:
                         code = resp.status
                 except urllib.error.HTTPError as he:
                     code = he.code
@@ -685,6 +690,12 @@ class ToolboxApp(toga.App):
                 except Exception as e:
                     crash_write("native_log 调度失败: %s" % e)
 
+        def _unquote(s):
+            s = str(s).strip()
+            if len(s) >= 2 and ((s[0] == '\"' and s[-1] == '\"') or (s[0] == "\'" and s[-1] == "\'")):
+                return s[1:-1]
+            return s
+
         def inject(js):
             with PENDING_LOCK:
                 PENDING_JS.append(js)
@@ -712,11 +723,6 @@ class ToolboxApp(toga.App):
                     if cur.strip():
                         parts.append(cur.strip())
                     if len(parts) >= 2:
-                        def _unquote(s):
-                            s = s.strip()
-                            if (s.startswith("\"") and s.endswith("\"")) or (s.startswith("\'") and s.endswith("\'")):
-                                return s[1:-1]
-                            return s
                         name = _unquote(parts[0])
                         ok = "✅" if "true" in parts[1].lower() else "❌"
                         note = _unquote(parts[2]) if len(parts) > 2 and parts[2] != "null" else ""
@@ -742,7 +748,7 @@ class ToolboxApp(toga.App):
 
         def eval_main(js):
             try:
-                self.webview.evaluate_js(js)
+                self.webview.evaluate_javascript(js)
             except Exception as e:
                 crash_write("eval_main 失败: %s / %s" % (js[:80], e))
 
