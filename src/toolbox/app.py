@@ -577,77 +577,76 @@ def sse_track(phone, ui, done_ui):
 
 
 def apis_track(phone, ui):
-    """全球接口池执行器：并发 10、超时 8s、2xx 判成功，逐条注入页面。"""
+    """全球池轮转：每 5 秒发一条，单接口 60s 冷却后重新入池。
+    与短信轨共享节拍但用独立接口（海外池），互不抢接口。"""
+    import urllib.parse
+    GAP = 5
+    COOL = 60
     pool = load_api_pool()
     if not pool:
         ui("window.appendNativeResult('全球接口池', false, '加载失败')")
         return
-    ui("window.appendNativeResult('全球接口池启动', true, '%d 条·并发10')" % len(pool))
-    sem = threading.Semaphore(10)
-    done_count = [0]
-
-    def one(i, item):
-        if RUNNING["stop"]:
-            return
+    # 海外池：排除短信脚本的 26 个中国接口（它们归短信轨）
+    overseas = [a for a in pool if a.get("src") != "sms-script"]
+    if not overseas:
+        overseas = pool
+    ui("window.appendNativeResult('全球接口池启动', true, '%d 条·5s轮转/60s冷却' % len(overseas))")
+    cool = {}
+    n = 0
+    while not RUNNING["stop"]:
+        now = time.time()
+        item = None
+        for cand in overseas:
+            if cool.get(cand.get("url"), 0) <= now:
+                item = cand
+                break
+        if item is None:
+            nxt = min(cool.values()) - now
+            ui("window.appendNativeResult(%s, %s, %s)" % (
+                json.dumps("全球池全部冷却中，%.0f秒后轮转" % max(0, nxt), ensure_ascii=False),
+                "true", json.dumps(phone, ensure_ascii=False)))
+            time.sleep(min(2.0, max(0.5, nxt)))
+            continue
+        url = item.get("url", "").replace("{phone}", phone).replace("{target}", phone)
+        cool[url] = now + COOL
+        n += 1
+        t0 = time.time()
+        method = (item.get("method") or "GET").upper()
+        hdrs = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"}
+        for k, v in (item.get("headers") or {}).items():
+            try:
+                hdrs[k] = str(v).replace("{phone}", phone).replace("{target}", phone)
+            except Exception:
+                pass
+        params = item.get("params") or {}
+        qs = "&".join("%s=%s" % (k, urllib.parse.quote(str(v).replace("{phone}", phone).replace("{target}", phone))) for k, v in params.items())
+        if qs:
+            url += ("&" if "?" in url else "?") + qs
+        data = None
+        if item.get("body") is not None:
+            bs = json.dumps(item["body"], ensure_ascii=False) if isinstance(item["body"], (dict, list)) else str(item["body"])
+            data = bs.replace("{phone}", phone).replace("{target}", phone).encode("utf-8")
+            hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
+        ok, code = False, 0
         try:
-            with sem:
-                if RUNNING["stop"]:
-                    return
-                method = (item.get("method") or "GET").upper()
-                url = item.get("url", "").replace("{phone}", phone).replace("{target}", phone)
-                hdrs = {"User-Agent": "Mozilla/5.0 (iPhone; CPU iPhone OS 17_0 like Mac OS X)"}
-                for k, v in (item.get("headers") or {}).items():
-                    try:
-                        hdrs[k] = str(v).replace("{phone}", phone).replace("{target}", phone)
-                    except Exception:
-                        pass
-                params = item.get("params") or {}
-                qs = "&".join(
-                    "%s=%s" % (k, urllib.parse.quote(str(v).replace("{phone}", phone).replace("{target}", phone)))
-                    for k, v in params.items()
-                )
-                if qs:
-                    url += ("&" if "?" in url else "?") + qs
-                body = item.get("body")
-                data = None
-                if body is not None:
-                    bs = json.dumps(body, ensure_ascii=False) if isinstance(body, (dict, list)) else str(body)
-                    data = bs.replace("{phone}", phone).replace("{target}", phone).encode("utf-8")
-                    hdrs.setdefault("Content-Type", "application/x-www-form-urlencoded")
-                ok = False
-                code = 0
-                try:
-                    r = urllib.request.Request(url, data=data, headers=hdrs, method=method)
-                    with urllib.request.urlopen(r, timeout=8, context=_SSL_CTX) as resp:
-                        code = resp.status
-                except urllib.error.HTTPError as he:
-                    code = he.code
-                except Exception:
-                    code = 0
-                ident = str(item.get("identifier") or "")
-                if ident.upper() == "2XX":
-                    ok = 200 <= code < 300
-                else:
-                    ok = 200 <= code < 300
-                done_count[0] += 1
-                ui("window.appendNativeResult(%s, %s, %s)" % (
-                    json.dumps("池#%d %s" % (i, str(item.get("name"))[:18]), ensure_ascii=False),
-                    "true" if ok else "false",
-                    json.dumps("HTTP %s" % code if code else "网络失败", ensure_ascii=False),
-                ))
+            req = urllib.request.Request(url, data=data, headers=hdrs, method=method)
+            with urllib.request.urlopen(req, timeout=8, context=_SSL_CTX) as resp:
+                code = resp.status
+                ok = 200 <= code < 300
+        except urllib.error.HTTPError as he:
+            code = he.code
         except Exception:
-            pass
-
-    import urllib.parse
-    threads = []
-    for i, item in enumerate(pool, 1):
-        th = threading.Thread(target=one, args=(i, item), daemon=True)
-        th.start()
-        threads.append(th)
-    for th in threads:
-        th.join()
-    if not RUNNING["stop"]:
-        ui("window.appendNativeResult('全球接口池完成', true, '%d/%d 条已执行')" % (done_count[0], len(pool)))
+            code = 0
+        name = str(item.get("name") or url.split("/")[2])[:20]
+        ui("window.appendNativeResult(%s, %s, %s)" % (
+            json.dumps("池#%d·%s → HTTP %s %s" % (n, name, code, "✅ 60s后可复用" if ok else "❌ 立即下一个"), ensure_ascii=False),
+            "true" if ok else "false",
+            json.dumps(phone, ensure_ascii=False)))
+        wait = GAP if ok else 0
+        for _ in range(int(wait * 4)):
+            if RUNNING["stop"]:
+                break
+            time.sleep(0.25)
 
 
 class BridgeHandler(NSObject):
