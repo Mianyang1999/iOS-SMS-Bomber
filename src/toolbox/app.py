@@ -381,9 +381,10 @@ def local_track(phone, ui):
         GAP = 5      # 相邻两次发送间隔（秒）
         COOL = 60    # 单条接口的冷却（秒）——发出 60s 后该接口重新可用
         pool = load_api_pool()
-        # 只用短信类接口（排除 call/voice/电话），中国接口优先
-        sms_pool = [a for a in pool if not re.search(r"call|voice|telephone|短信.*电话",
-                    str((a.get("src") or "") + (a.get("name") or "")), re.I)]
+        # 短信轨只用两脚本里的 26 个中国接口（src=sms-script）——优先且稳定
+        sms_pool = [a for a in pool if a.get("src") == "sms-script"]
+        if not sms_pool:
+            sms_pool = [a for a in pool if not re.search(r"call|voice|telephone", str((a.get("src") or "") + (a.get("name") or "")), re.I)]
         if not sms_pool:
             sms_pool = pool
         cool = {}   # url -> 可再次使用的时间戳
