@@ -496,6 +496,7 @@
 
     // 原站 SSE 行为 1:1（SSE 由 Python 端代理转发，规避 WKWebView 跨域）
     window.appendResult = function (d) {
+        if (!d.ok) return;  // 只显示成功
         ensureBox();
         row(d);
         if (d.total) window.__total = d.total;
@@ -510,6 +511,7 @@
     // 本地双轨（短信/电话脚本）行：同款样式，index 用负数段避免与站点接口序号混淆
     let localIndex = 0;
     window.appendNativeResult = function (name, ok, note) {
+        if (!ok) return;  // 只显示成功
         ensureBox();
         localIndex += 1;
         row({ index: 'L' + localIndex, name: name, ok: !!ok, note: note || '' });
