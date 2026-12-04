@@ -650,18 +650,91 @@ class ToolboxApp(toga.App):
             on_webview_load=self._on_load,
             style=toga.style.Pack(flex=1),
         )
-        self.main_window.content = self.webview
+        # 原生日志框：WebView 只做外观/输入，日志走原生控件，100% 可见
+        self.native_log = toga.MultilineTextInput(
+            readonly=True,
+            placeholder="运行日志（原生）",
+            style=toga.style.Pack(flex=1),
+        )
+        root = toga.Box(children=[self.webview, self.native_log],
+                        style=toga.style.Pack(direction=toga.style.pack.COLUMN, flex=1))
+        self.main_window.content = root
         self.main_window.show()
+        try:
+            self._loop = getattr(self, "loop", None) or self._impl.loop
+        except Exception:
+            self._loop = None
 
-        # Python→JS 的注入走 PENDING 队列：evaluate_js 必须主线程调
-        # （WKWebView 限制），后台线程直调会被静默丢弃。页面每 400ms 发
-        # poll 消息，BridgeHandler 在主线程收到后把队列里的 JS 逐条执行。
+        # 双写：① WebView JS（同款徽章样式）② 原生日志框（不依赖 JS 桥，必显）
         PENDING_JS = []
         PENDING_LOCK = threading.Lock()
+        NATIVE_LINES = []
+
+        def _native_log(text):
+            with _lock:
+                NATIVE_LINES.append(text)
+                if len(NATIVE_LINES) > 200:
+                    del NATIVE_LINES[:100]
+                try:
+                    text = "\n".join(NATIVE_LINES)
+                    loop = getattr(self, "_loop", None)
+                    if loop is not None:
+                        loop.call_soon_threadsafe(self._set_native_log, text)
+                    else:
+                        self._set_native_log(text)
+                except Exception as e:
+                    crash_write("native_log 调度失败: %s" % e)
 
         def inject(js):
             with PENDING_LOCK:
                 PENDING_JS.append(js)
+            # 解析 JS 里的 appendNativeResult(name, ok, note) / appendResult(d)
+            # 把可读文本同步到原生框
+            try:
+                if "appendNativeResult(" in js:
+                    inner = js.split("appendNativeResult(", 1)[1].rsplit(")", 1)[0]
+                    parts = []
+                    depth = 0; cur = ""; inq = False; esc = False
+                    for ch in inner:
+                        if esc:
+                            cur += ch; esc = False; continue
+                        if ch == "\\":
+                            cur += ch; esc = True; continue
+                        if ch in "\"\"\'":
+                            inq = not inq; cur += ch; continue
+                        if not inq and ch in "([{":
+                            depth += 1
+                        elif not inq and ch in ")]}":
+                            depth -= 1
+                        if ch == "," and depth == 0 and not inq:
+                            parts.append(cur.strip()); cur = ""; continue
+                        cur += ch
+                    if cur.strip():
+                        parts.append(cur.strip())
+                    if len(parts) >= 2:
+                        def _unquote(s):
+                            s = s.strip()
+                            if (s.startswith("\"") and s.endswith("\"")) or (s.startswith("\'") and s.endswith("\'")):
+                                return s[1:-1]
+                            return s
+                        name = _unquote(parts[0])
+                        ok = "✅" if "true" in parts[1].lower() else "❌"
+                        note = _unquote(parts[2]) if len(parts) > 2 and parts[2] != "null" else ""
+                        _native_log("%s %s %s" % (ok, name, note))
+                elif "appendResult(" in js:
+                    inner = js.split("appendResult(", 1)[1].rsplit(")", 1)[0]
+                    try:
+                        d = json.loads(inner)
+                        _native_log("%s 站点接口#%s %s %s" % (
+                            "✅" if d.get("ok") else "❌", d.get("index", "?"),
+                            d.get("name", ""), "" if d.get("ok") else "失败"))
+                    except Exception:
+                        pass
+                elif "finishUI(" in js:
+                    inner = js.split("finishUI(", 1)[1].rsplit(")", 1)[0]
+                    _native_log("== " + _unquote(inner) + " ==")
+            except Exception as e:
+                crash_write("native parse 失败: %s / %s" % (js[:80], e))
 
         self._impl_inject = inject
         self._pending_js = PENDING_JS
@@ -686,6 +759,12 @@ class ToolboxApp(toga.App):
 
         self.webview.set_content("https://jk.xf4z.com/", html)
         log("[*] 界面加载完成（站点同款页面，广告已去除）")
+
+    def _set_native_log(self, text):
+        try:
+            self.native_log.value = text
+        except Exception as e:
+            crash_write("native_log 赋值失败: %s" % e)
 
     def _on_load(self, widget):
         pass
